@@ -94,6 +94,10 @@ export default function ExpensesPage() {
     date: "",
     description: "",
   })
+  const [filter, setFilter] = useState({
+    from: "",
+    to: "",
+  })
   const { toast } = useToast()
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -169,7 +173,29 @@ export default function ExpensesPage() {
     })
   }
 
+  // Lấy danh sách năm có trong dữ liệu
+  const years = Array.from(new Set(expenses.map((e) => new Date(e.date).getFullYear()))).sort((a, b) => b - a)
+  const [monthYearFilter, setMonthYearFilter] = useState({
+    month: "",
+    year: years.length > 0 ? years[0].toString() : "",
+    type: "",
+    nature: ""
+  })
+
+  // Lọc chi tiêu theo tháng, năm, loại, tính chất
+  const filteredExpenses = expenses.filter((expense) => {
+    const date = new Date(expense.date)
+    const monthMatch = monthYearFilter.month ? date.getMonth() + 1 === Number(monthYearFilter.month) : true
+    const yearMatch = monthYearFilter.year ? date.getFullYear() === Number(monthYearFilter.year) : true
+    const typeMatch = monthYearFilter.type ? expense.type === monthYearFilter.type : true
+    const natureMatch = monthYearFilter.nature ? expense.nature === monthYearFilter.nature : true
+    return monthMatch && yearMatch && typeMatch && natureMatch
+  })
+
+  // Tổng chi tiêu gốc
   const totalExpense = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  // Tổng chi tiêu sau filter
+  const filteredTotalExpense = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0)
 
   return (
     <SidebarInset>
@@ -183,174 +209,239 @@ export default function ExpensesPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold">Chi tiêu</h2>
-            <p className="text-muted-foreground">Tổng chi tiêu: {totalExpense.toLocaleString("vi-VN")} ₫</p>
+            <p className="text-muted-foreground">Tổng chi tiêu trong tháng: {totalExpense.toLocaleString("vi-VN")} ₫</p>
+            <p className="text-muted-foreground">Tổng chi tiêu sau lọc: <span className="font-semibold text-red-600">{filteredTotalExpense.toLocaleString("vi-VN")} ₫</span></p>
           </div>
+        </div>
 
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => resetForm()}>
-                <Plus className="h-4 w-4 mr-2" />
-                Thêm chi tiêu
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editingExpense ? "Sửa chi tiêu" : "Thêm chi tiêu mới"}</DialogTitle>
-                <DialogDescription>Nhập thông tin chi tiêu của bạn</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit}>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="amount" className="text-right">
-                      Số tiền *
-                    </Label>
-                    <Input
-                      id="amount"
-                      type="number"
-                      value={formData.amount}
-                      onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                      className="col-span-3"
-                      placeholder="Nhập số tiền"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="type" className="text-right">
-                      Loại chi tiêu *
-                    </Label>
-                    <Select value={formData.type} onValueChange={(value) => setFormData({ ...formData, type: value })}>
-                      <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Chọn loại chi tiêu" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {expenseTypes.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {type}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="nature" className="text-right">
-                      Tính chất *
-                    </Label>
-                    <Select
-                      value={formData.nature}
-                      onValueChange={(value) => setFormData({ ...formData, nature: value })}
-                    >
-                      <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Chọn tính chất" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {expenseNatures.map((nature) => (
-                          <SelectItem key={nature} value={nature}>
-                            {nature}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="wallet" className="text-right">
-                      Ví *
-                    </Label>
-                    <Select
-                      value={formData.wallet}
-                      onValueChange={(value) => setFormData({ ...formData, wallet: value })}
-                    >
-                      <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Chọn ví" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {wallets.map((wallet) => (
-                          <SelectItem key={wallet} value={wallet}>
-                            {wallet}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="date" className="text-right">
-                      Ngày *
-                    </Label>
-                    <Input
-                      id="date"
-                      type="date"
-                      value={formData.date}
-                      onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                      className="col-span-3"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="description" className="text-right">
-                      Mô tả
-                    </Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="col-span-3"
-                      placeholder="Mô tả chi tiết"
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={resetForm}>
-                    Hủy
-                  </Button>
-                  <Button type="submit">{editingExpense ? "Cập nhật" : "Thêm"}</Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+        {/* Bộ lọc tháng/năm/loại/tính chất */}
+        <div className="flex gap-4 items-center mb-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="month">Tháng</Label>
+            <select
+              id="month"
+              value={monthYearFilter.month}
+              onChange={e => setMonthYearFilter({ ...monthYearFilter, month: e.target.value })}
+              className="w-24 border rounded px-2 py-1"
+            >
+              <option value="">Tất cả</option>
+              {[...Array(12)].map((_, i) => (
+                <option key={i+1} value={i+1}>{i+1}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="year">Năm</Label>
+            <select
+              id="year"
+              value={monthYearFilter.year}
+              onChange={e => setMonthYearFilter({ ...monthYearFilter, year: e.target.value })}
+              className="w-28 border rounded px-2 py-1"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="type">Loại</Label>
+            <select
+              id="type"
+              value={monthYearFilter.type}
+              onChange={e => setMonthYearFilter({ ...monthYearFilter, type: e.target.value })}
+              className="w-40 border rounded px-2 py-1"
+            >
+              <option value="">Tất cả</option>
+              {expenseTypes.map((type) => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="nature">Tính chất</Label>
+            <select
+              id="nature"
+              value={monthYearFilter.nature}
+              onChange={e => setMonthYearFilter({ ...monthYearFilter, nature: e.target.value })}
+              className="w-40 border rounded px-2 py-1"
+            >
+              <option value="">Tất cả</option>
+              {expenseNatures.map((nature) => (
+                <option key={nature} value={nature}>{nature}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Danh sách chi tiêu</CardTitle>
-            <CardDescription>Quản lý tất cả các khoản chi tiêu của bạn</CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Danh sách chi tiêu</CardTitle>
+              <CardDescription>Quản lý tất cả các khoản chi tiêu của bạn</CardDescription>
+            </div>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={() => resetForm()}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Thêm chi tiêu
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{editingExpense ? "Sửa chi tiêu" : "Thêm chi tiêu mới"}</DialogTitle>
+                  <DialogDescription>Nhập thông tin chi tiêu của bạn</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit}>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="amount" className="text-right">
+                        Số tiền *
+                      </Label>
+                      <Input
+                        id="amount"
+                        type="number"
+                        value={formData.amount}
+                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                        className="col-span-3"
+                        placeholder="Nhập số tiền"
+                      />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="type" className="text-right">
+                        Loại chi tiêu *
+                      </Label>
+                      <Select value={formData.type} onValueChange={(value) => setFormData({ ...formData, type: value })}>
+                        <SelectTrigger className="col-span-3">
+                          <SelectValue placeholder="Chọn loại chi tiêu" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {expenseTypes.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {type}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="nature" className="text-right">
+                        Tính chất *
+                      </Label>
+                      <Select
+                        value={formData.nature}
+                        onValueChange={(value) => setFormData({ ...formData, nature: value })}
+                      >
+                        <SelectTrigger className="col-span-3">
+                          <SelectValue placeholder="Chọn tính chất" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {expenseNatures.map((nature) => (
+                            <SelectItem key={nature} value={nature}>
+                              {nature}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="wallet" className="text-right">
+                        Ví *
+                      </Label>
+                      <Select
+                        value={formData.wallet}
+                        onValueChange={(value) => setFormData({ ...formData, wallet: value })}
+                      >
+                        <SelectTrigger className="col-span-3">
+                          <SelectValue placeholder="Chọn ví" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {wallets.map((wallet) => (
+                            <SelectItem key={wallet} value={wallet}>
+                              {wallet}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="date" className="text-right">
+                        Ngày *
+                      </Label>
+                      <Input
+                        id="date"
+                        type="date"
+                        value={formData.date}
+                        onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                        className="col-span-3"
+                      />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="description" className="text-right">
+                        Mô tả
+                      </Label>
+                      <Textarea
+                        id="description"
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        className="col-span-3"
+                        placeholder="Mô tả chi tiết"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={resetForm}>
+                      Hủy
+                    </Button>
+                    <Button type="submit">{editingExpense ? "Cập nhật" : "Thêm"}</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ngày</TableHead>
-                  <TableHead>Số tiền</TableHead>
-                  <TableHead>Loại</TableHead>
-                  <TableHead>Tính chất</TableHead>
-                  <TableHead>Ví</TableHead>
-                  <TableHead>Mô tả</TableHead>
-                  <TableHead>Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {expenses.map((expense) => (
-                  <TableRow key={expense.id}>
-                    <TableCell>{new Date(expense.date).toLocaleDateString("vi-VN")}</TableCell>
-                    <TableCell className="font-medium text-red-600">
-                      -{expense.amount.toLocaleString("vi-VN")} ₫
-                    </TableCell>
-                    <TableCell>{expense.type}</TableCell>
-                    <TableCell>
-                      <Badge className={getNatureBadgeColor(expense.nature)}>{expense.nature}</Badge>
-                    </TableCell>
-                    <TableCell>{expense.wallet}</TableCell>
-                    <TableCell>{expense.description}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => handleEdit(expense)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => handleDelete(expense.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div style={{ maxHeight: 400, overflowY: 'auto' }}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Ngày</TableHead>
+                    <TableHead>Số tiền</TableHead>
+                    <TableHead>Loại</TableHead>
+                    <TableHead>Tính chất</TableHead>
+                    <TableHead>Ví</TableHead>
+                    <TableHead>Mô tả</TableHead>
+                    <TableHead>Thao tác</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredExpenses.map((expense) => (
+                    <TableRow key={expense.id}>
+                      <TableCell>{new Date(expense.date).toLocaleDateString("vi-VN")}</TableCell>
+                      <TableCell className="font-medium text-red-600">
+                        -{expense.amount.toLocaleString("vi-VN")} ₫
+                      </TableCell>
+                      <TableCell>{expense.type}</TableCell>
+                      <TableCell>
+                        <Badge className={getNatureBadgeColor(expense.nature) + " pointer-events-none select-none"}>
+                          {expense.nature}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{expense.wallet}</TableCell>
+                      <TableCell>{expense.description}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(expense)}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleDelete(expense.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
