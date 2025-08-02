@@ -1,8 +1,6 @@
 "use client"
 
-import type React from "react"
-
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -22,6 +20,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Edit, Trash2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 interface IncomeSource {
   id: number
@@ -55,6 +54,13 @@ const initialIncomeSources: IncomeSource[] = [
     description: "Thu nhập từ cho thuê nhà",
     isActive: false,
   },
+  // Thêm nhiều dòng dữ liệu mẫu để test scroll và paging
+  ...Array.from({ length: 30 }, (_, i) => ({
+    id: 100 + i,
+    name: `Nguồn thu mẫu ${i + 1}`,
+    description: `Mô tả nguồn thu mẫu ${i + 1}`,
+    isActive: i % 2 === 0,
+  })),
 ]
 
 export default function IncomeSourcesPage() {
@@ -142,6 +148,26 @@ export default function IncomeSourcesPage() {
     })
   }
 
+  // FILTER
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+
+  // Lọc nguồn thu theo trạng thái
+  const filteredSources = incomeSources.filter(source => {
+    if (statusFilter === 'active') return source.isActive
+    if (statusFilter === 'inactive') return !source.isActive
+    return true
+  })
+
+  // PHÂN TRANG
+  const rowsPerPage = 5
+  const [currentPage, setCurrentPage] = useState(1)
+  const totalPages = Math.ceil(filteredSources.length / rowsPerPage)
+  const paginatedSources = filteredSources.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [incomeSources, statusFilter])
+
   return (
     <SidebarInset>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
@@ -151,84 +177,101 @@ export default function IncomeSourcesPage() {
       </header>
 
       <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold">Nguồn thu</h2>
-            <p className="text-muted-foreground">Quản lý các nguồn thu nhập của bạn</p>
+        <div>
+          <h2 className="text-2xl font-bold">Nguồn thu</h2>
+          <p className="text-lg font-bold text-green-700 bg-green-100 rounded px-3 py-2 inline-block mt-2 shadow-sm border border-green-200">
+            Tổng nguồn thu: {filteredSources.length}
+          </p>
+          {/* Filter trạng thái nguồn thu */}
+          <div className="flex items-center gap-2 mt-3">
+            <Label htmlFor="statusFilter">Trạng thái</Label>
+            <div className="w-48">
+              <Select value={statusFilter} onValueChange={value => setStatusFilter(value as any)}>
+                <SelectTrigger className="w-full bg-white border border-gray-300 rounded shadow-sm px-3 py-2 focus:ring-2 focus:ring-blue-200 text-base">
+                  <SelectValue placeholder="Tất cả" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả</SelectItem>
+                  <SelectItem value="active">Đang hoạt động</SelectItem>
+                  <SelectItem value="inactive">Không hoạt động</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => resetForm()}>
-                <Plus className="h-4 w-4 mr-2" />
-                Thêm nguồn thu
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editingSource ? "Sửa nguồn thu" : "Thêm nguồn thu mới"}</DialogTitle>
-                <DialogDescription>Nhập thông tin nguồn thu của bạn</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit}>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right">
-                      Tên nguồn thu *
-                    </Label>
-                    <Input
-                      id="name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="col-span-3"
-                      placeholder="Nhập tên nguồn thu"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="description" className="text-right">
-                      Mô tả
-                    </Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="col-span-3"
-                      placeholder="Mô tả nguồn thu"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="isActive" className="text-right">
-                      Trạng thái
-                    </Label>
-                    <div className="col-span-3 flex items-center space-x-2">
-                      <input
-                        id="isActive"
-                        type="checkbox"
-                        checked={formData.isActive}
-                        onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                        className="rounded"
+        </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Danh sách nguồn thu</CardTitle>
+              <CardDescription>Quản lý tất cả các nguồn thu nhập của bạn</CardDescription>
+            </div>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={() => resetForm()}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Thêm nguồn thu
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{editingSource ? "Sửa nguồn thu" : "Thêm nguồn thu mới"}</DialogTitle>
+                  <DialogDescription>Nhập thông tin nguồn thu của bạn</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit}>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="name" className="text-right">
+                        Tên nguồn thu *
+                      </Label>
+                      <Input
+                        id="name"
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        className="col-span-3"
+                        placeholder="Nhập tên nguồn thu"
+                        required
                       />
-                      <Label htmlFor="isActive">Đang hoạt động</Label>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="description" className="text-right">
+                        Mô tả
+                      </Label>
+                      <Textarea
+                        id="description"
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        className="col-span-3"
+                        placeholder="Mô tả nguồn thu"
+                      />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="isActive" className="text-right">
+                        Trạng thái
+                      </Label>
+                      <div className="col-span-3 flex items-center space-x-2">
+                        <input
+                          id="isActive"
+                          type="checkbox"
+                          checked={formData.isActive}
+                          onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                          className="rounded"
+                        />
+                        <Label htmlFor="isActive">Đang hoạt động</Label>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={resetForm}>
-                    Hủy
-                  </Button>
-                  <Button type="submit">{editingSource ? "Cập nhật" : "Thêm"}</Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Danh sách nguồn thu</CardTitle>
-            <CardDescription>Quản lý tất cả các nguồn thu nhập của bạn</CardDescription>
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={resetForm}>
+                      Hủy
+                    </Button>
+                    <Button type="submit">{editingSource ? "Cập nhật" : "Thêm"}</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
           </CardHeader>
           <CardContent>
-            <Table>
+            <Table className="[&_.table-row]:py-1 [&_.table-cell]:py-1 align-middle">
               <TableHeader>
                 <TableRow>
                   <TableHead>Tên nguồn thu</TableHead>
@@ -238,7 +281,7 @@ export default function IncomeSourcesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {incomeSources.map((source) => (
+                {paginatedSources.map((source) => (
                   <TableRow key={source.id}>
                     <TableCell className="font-medium">{source.name}</TableCell>
                     <TableCell>{source.description}</TableCell>
@@ -264,8 +307,34 @@ export default function IncomeSourcesPage() {
                     </TableCell>
                   </TableRow>
                 ))}
+                {paginatedSources.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-gray-400">Không có dữ liệu</TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
+            {/* PHÂN TRANG */}
+            {totalPages > 1 && (
+              <div className="flex justify-end items-center gap-2 mt-2">
+                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                  Trước
+                </Button>
+                {Array.from({ length: totalPages }, (_, i) => (
+                  <Button
+                    key={i + 1}
+                    size="sm"
+                    variant={currentPage === i + 1 ? "default" : "outline"}
+                    onClick={() => setCurrentPage(i + 1)}
+                  >
+                    {i + 1}
+                  </Button>
+                ))}
+                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                  Sau
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
