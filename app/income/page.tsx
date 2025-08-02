@@ -426,23 +426,34 @@ export default function IncomePage() {
             </div>
             {/* PHÂN TRANG */}
             {totalPages > 1 && (
-              <div className="flex justify-end items-center gap-2 mt-2">
-                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                  Trước
-                </Button>
-                {Array.from({ length: totalPages }, (_, i) => (
-                  <Button
-                    key={i + 1}
-                    size="sm"
-                    variant={currentPage === i + 1 ? "default" : "outline"}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
+              <div className="flex justify-between items-center gap-2 mt-2">
+                <div className="text-sm text-gray-500">
+                  Trang {currentPage} / {totalPages} (Tổng: {filteredIncomes.length} dòng)
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>
+                    Đầu
                   </Button>
-                ))}
-                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                  Sau
-                </Button>
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                    Trước
+                  </Button>
+                  {Array.from({ length: totalPages }, (_, i) => (
+                    <Button
+                      key={i + 1}
+                      size="sm"
+                      variant={currentPage === i + 1 ? "default" : "outline"}
+                      onClick={() => setCurrentPage(i + 1)}
+                    >
+                      {i + 1}
+                    </Button>
+                  ))}
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                    Sau
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>
+                    Cuối
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>

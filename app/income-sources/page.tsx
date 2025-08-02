@@ -85,6 +85,14 @@ export default function IncomeSourcesPage() {
       })
       return
     }
+    if (!formData.description) {
+      toast({
+        title: "Lỗi",
+        description: "Vui lòng nhập mô tả nguồn thu",
+        variant: "destructive",
+      })
+      return
+    }
 
     const sourceData = {
       id: editingSource ? editingSource.id : Date.now(),
@@ -234,7 +242,7 @@ export default function IncomeSourcesPage() {
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label htmlFor="description" className="text-right">
-                        Mô tả
+                        Mô tả *
                       </Label>
                       <Textarea
                         id="description"
@@ -242,6 +250,7 @@ export default function IncomeSourcesPage() {
                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                         className="col-span-3"
                         placeholder="Mô tả nguồn thu"
+                        required
                       />
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
@@ -316,23 +325,34 @@ export default function IncomeSourcesPage() {
             </Table>
             {/* PHÂN TRANG */}
             {totalPages > 1 && (
-              <div className="flex justify-end items-center gap-2 mt-2">
-                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                  Trước
-                </Button>
-                {Array.from({ length: totalPages }, (_, i) => (
-                  <Button
-                    key={i + 1}
-                    size="sm"
-                    variant={currentPage === i + 1 ? "default" : "outline"}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
+              <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2 mt-2">
+                <div className="text-sm text-gray-600 font-medium">
+                  Trang {currentPage} / {totalPages} (Tổng: {filteredSources.length} dòng)
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>
+                    Đầu
                   </Button>
-                ))}
-                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                  Sau
-                </Button>
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                    Trước
+                  </Button>
+                  {Array.from({ length: totalPages }, (_, i) => (
+                    <Button
+                      key={i + 1}
+                      size="sm"
+                      variant={currentPage === i + 1 ? "default" : "outline"}
+                      onClick={() => setCurrentPage(i + 1)}
+                    >
+                      {i + 1}
+                    </Button>
+                  ))}
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                    Sau
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>
+                    Cuối
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
