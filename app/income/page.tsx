@@ -1,6 +1,6 @@
 "use client"
 
-import type React from "react"
+import React from "react"
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -58,6 +58,15 @@ const initialIncomes: Income[] = [
     date: "2024-01-25",
     description: "Cổ tức",
   },
+  // Thêm nhiều dòng dữ liệu mẫu để test phân trang
+  ...Array.from({ length: 30 }, (_, i) => ({
+    id: 100 + i,
+    amount: 1000000 + i * 100000,
+    source: i % 2 === 0 ? "Lương chính" : "Freelance",
+    wallet: i % 3 === 0 ? "MoMo" : "Vietcombank",
+    date: `2024-02-${(i % 28 + 1).toString().padStart(2, '0')}`,
+    description: `Thu nhập mẫu ${i + 1}`,
+  })),
 ]
 
 const incomeSources = ["Lương chính", "Freelance", "Đầu tư", "Thưởng", "Khác"]
@@ -76,10 +85,29 @@ export default function IncomePage() {
   })
   const { toast } = useToast()
 
+  // Format số tiền khi nhập
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, "") // chỉ lấy số
+    value = value.slice(0, 10) // giới hạn tối đa 10 chữ số
+    if (value.startsWith("0") && value.length > 1) value = value.replace(/^0+/, "")
+    setFormData({ ...formData, amount: value.replace(/\B(?=(\d{3})+(?!\d))/g, ".") })
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.amount || !formData.source || !formData.wallet || !formData.date) {
+    // Chuyển về số và kiểm tra số âm
+    const amountNumber = Number(formData.amount.toString().replace(/\./g, ""))
+    if (amountNumber <= 0 || isNaN(amountNumber)) {
+      toast({
+        title: "Lỗi",
+        description: "Số tiền phải lớn hơn 0",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (!formData.amount || !formData.source || !formData.wallet || !formData.date || !formData.description) {
       toast({
         title: "Lỗi",
         description: "Vui lòng điền đầy đủ thông tin bắt buộc",
@@ -90,7 +118,7 @@ export default function IncomePage() {
 
     const incomeData = {
       id: editingIncome ? editingIncome.id : Date.now(),
-      amount: Number.parseFloat(formData.amount),
+      amount: amountNumber,
       source: formData.source,
       wallet: formData.wallet,
       date: formData.date,
@@ -157,14 +185,25 @@ export default function IncomePage() {
   // Lọc thu nhập theo tháng, năm, nguồn thu
   const filteredIncomes = incomes.filter((income) => {
     const date = new Date(income.date)
-    const monthMatch = filter.month ? date.getMonth() + 1 === Number(filter.month) : true
-    const yearMatch = filter.year ? date.getFullYear() === Number(filter.year) : true
-    const sourceMatch = filter.source ? income.source === filter.source : true
+    const monthMatch = filter.month && filter.month !== "all" ? date.getMonth() + 1 === Number(filter.month) : true
+    const yearMatch = filter.year && filter.year !== "all" ? date.getFullYear() === Number(filter.year) : true
+    const sourceMatch = filter.source && filter.source !== "all" ? income.source === filter.source : true
     return monthMatch && yearMatch && sourceMatch
   })
 
   // Tổng thu nhập sau filter
   const filteredTotalIncome = filteredIncomes.reduce((sum, income) => sum + income.amount, 0)
+
+  // PHÂN TRANG
+  const rowsPerPage = 10
+  const [currentPage, setCurrentPage] = useState(1)
+  const totalPages = Math.ceil(filteredIncomes.length / rowsPerPage)
+  const paginatedIncomes = filteredIncomes.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
+
+  // Khi filter thay đổi, reset về trang 1
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [filter])
 
   return (
     <SidebarInset>
@@ -178,7 +217,9 @@ export default function IncomePage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold">Thu nhập</h2>
-            <p className="text-muted-foreground">Tổng thu nhập: {filteredTotalIncome.toLocaleString("vi-VN")} ₫</p>
+            <p className="text-lg font-bold text-green-700 bg-green-100 rounded px-3 py-2 inline-block mt-2 shadow-sm border border-green-200">
+              Tổng thu nhập: {filteredTotalIncome.toLocaleString("vi-VN")} ₫
+            </p>
           </div>
         </div>
 
@@ -186,44 +227,45 @@ export default function IncomePage() {
         <div className="flex gap-4 items-center mb-2 flex-wrap">
           <div className="flex items-center gap-2">
             <Label htmlFor="month">Tháng</Label>
-            <select
-              id="month"
-              value={filter.month}
-              onChange={e => setFilter({ ...filter, month: e.target.value })}
-              className="w-24 border rounded px-2 py-1"
-            >
-              <option value="">Tất cả</option>
-              {[...Array(12)].map((_, i) => (
-                <option key={i+1} value={i+1}>{i+1}</option>
-              ))}
-            </select>
+            <Select value={filter.month} onValueChange={value => setFilter({ ...filter, month: value })}>
+              <SelectTrigger className="w-24 bg-white border border-gray-300 rounded shadow-sm focus:ring-2 focus:ring-blue-200">
+                <SelectValue placeholder="Tất cả" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tất cả</SelectItem>
+                {[...Array(12)].map((_, i) => (
+                  <SelectItem key={i+1} value={(i+1).toString()}>{i+1}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor="year">Năm</Label>
-            <select
-              id="year"
-              value={filter.year}
-              onChange={e => setFilter({ ...filter, year: e.target.value })}
-              className="w-28 border rounded px-2 py-1"
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
+            <Select value={filter.year} onValueChange={value => setFilter({ ...filter, year: value })}>
+              <SelectTrigger className="w-28 bg-white border border-gray-300 rounded shadow-sm focus:ring-2 focus:ring-blue-200">
+                <SelectValue placeholder="Tất cả" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tất cả</SelectItem>
+                {years.map((y) => (
+                  <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor="source">Nguồn thu</Label>
-            <select
-              id="source"
-              value={filter.source}
-              onChange={e => setFilter({ ...filter, source: e.target.value })}
-              className="w-40 border rounded px-2 py-1"
-            >
-              <option value="">Tất cả</option>
-              {incomeSources.map((source) => (
-                <option key={source} value={source}>{source}</option>
-              ))}
-            </select>
+            <Select value={filter.source} onValueChange={value => setFilter({ ...filter, source: value })}>
+              <SelectTrigger className="w-40 bg-white border border-gray-300 rounded shadow-sm focus:ring-2 focus:ring-blue-200">
+                <SelectValue placeholder="Tất cả" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tất cả</SelectItem>
+                {incomeSources.map((source) => (
+                  <SelectItem key={source} value={source}>{source}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -253,11 +295,14 @@ export default function IncomePage() {
                       </Label>
                       <Input
                         id="amount"
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9.]*"
                         value={formData.amount}
-                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                        onChange={handleAmountChange}
                         className="col-span-3"
                         placeholder="Nhập số tiền"
+                        min={0}
                       />
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
@@ -314,7 +359,7 @@ export default function IncomePage() {
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label htmlFor="description" className="text-right">
-                        Mô tả
+                        Mô tả *
                       </Label>
                       <Textarea
                         id="description"
@@ -322,6 +367,7 @@ export default function IncomePage() {
                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                         className="col-span-3"
                         placeholder="Mô tả chi tiết"
+                        required
                       />
                     </div>
                   </div>
@@ -337,7 +383,7 @@ export default function IncomePage() {
           </CardHeader>
           <CardContent>
             <div style={{ maxHeight: 400, overflowY: 'auto' }}>
-              <Table>
+              <Table className="[&_.table-row]:py-1 [&_.table-cell]:py-1 align-middle">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Ngày</TableHead>
@@ -349,7 +395,7 @@ export default function IncomePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredIncomes.map((income) => (
+                  {paginatedIncomes.map((income) => (
                     <TableRow key={income.id}>
                       <TableCell>{new Date(income.date).toLocaleDateString("vi-VN")}</TableCell>
                       <TableCell className="font-medium text-green-600">
@@ -370,9 +416,35 @@ export default function IncomePage() {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {paginatedIncomes.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-gray-400">Không có dữ liệu</TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
+            {/* PHÂN TRANG */}
+            {totalPages > 1 && (
+              <div className="flex justify-end items-center gap-2 mt-2">
+                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                  Trước
+                </Button>
+                {Array.from({ length: totalPages }, (_, i) => (
+                  <Button
+                    key={i + 1}
+                    size="sm"
+                    variant={currentPage === i + 1 ? "default" : "outline"}
+                    onClick={() => setCurrentPage(i + 1)}
+                  >
+                    {i + 1}
+                  </Button>
+                ))}
+                <Button size="sm" variant="outline" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                  Sau
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
