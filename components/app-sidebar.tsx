@@ -100,11 +100,11 @@ export function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   {item.items ? (
                     <>
-                      <SidebarGroupLabel className="px-2 py-1">
+                      <SidebarGroupLabel className="px-2 py-1 font-semibold bg-blue-100 text-blue-800 rounded">
                         <item.icon className="h-4 w-4 mr-2" />
                         {item.title}
                       </SidebarGroupLabel>
-                      <SidebarMenu>
+                      <SidebarMenu className="ml-4">
                         {item.items.map((subItem) => (
                           <SidebarMenuItem key={subItem.title}>
                             <SidebarMenuButton asChild isActive={pathname === subItem.url}>

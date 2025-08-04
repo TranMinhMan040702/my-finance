@@ -23,6 +23,7 @@ import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Edit, Trash2, Target, AlertCircle, PiggyBank } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 interface Fund {
   id: number
@@ -89,6 +90,15 @@ const getProgressColor = (percentage: number) => {
   return "bg-red-500"
 }
 
+const formatAmountInput = (value: string) => {
+  // Loại bỏ ký tự không phải số
+  let cleaned = value.replace(/[^\d]/g, "")
+  // Giới hạn 10 ký tự số
+  cleaned = cleaned.slice(0, 10)
+  // Format có dấu chấm hàng nghìn
+  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+}
+
 export default function FundsPage() {
   const [funds, setFunds] = useState<Fund[]>(initialFunds)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -115,12 +125,24 @@ export default function FundsPage() {
       return
     }
 
+    // Xử lý số: loại bỏ dấu chấm
+    const targetAmountNumber = Number.parseFloat(formData.targetAmount.replace(/\./g, ""))
+    const currentAmountNumber = Number.parseFloat(formData.currentAmount.replace(/\./g, ""))
+    if (isNaN(targetAmountNumber) || targetAmountNumber < 0 || isNaN(currentAmountNumber) || currentAmountNumber < 0) {
+      toast({
+        title: "Lỗi",
+        description: "Mục tiêu và số tiền hiện tại phải là số không âm",
+        variant: "destructive",
+      })
+      return
+    }
+
     const fundData = {
       id: editingFund ? editingFund.id : Date.now(),
       name: formData.name,
       type: formData.type,
-      targetAmount: Number.parseFloat(formData.targetAmount),
-      currentAmount: Number.parseFloat(formData.currentAmount),
+      targetAmount: targetAmountNumber,
+      currentAmount: currentAmountNumber,
       description: formData.description,
       deadline: formData.deadline || undefined,
     }
@@ -223,18 +245,23 @@ export default function FundsPage() {
                     <Label htmlFor="type" className="text-right">
                       Loại quỹ *
                     </Label>
-                    <select
-                      id="type"
-                      value={formData.type}
-                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                      className="col-span-3 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
-                    >
-                      {fundTypes.map((type) => (
-                        <option key={type.value} value={type.value}>
-                          {type.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="col-span-3">
+                      <Select value={formData.type} onValueChange={(value) => setFormData({ ...formData, type: value })}>
+                        <SelectTrigger className="w-full bg-white border border-gray-300 rounded shadow-sm focus:ring-2 focus:ring-blue-200">
+                          <SelectValue placeholder="Chọn loại quỹ" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {fundTypes.map((type) => (
+                            <SelectItem key={type.value} value={type.value} className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-2">
+                                <type.icon className="h-4 w-4" />
+                                {type.label}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="targetAmount" className="text-right">
@@ -242,24 +269,36 @@ export default function FundsPage() {
                     </Label>
                     <Input
                       id="targetAmount"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={formData.targetAmount}
-                      onChange={(e) => setFormData({ ...formData, targetAmount: e.target.value })}
+                      onChange={(e) => {
+                        const formatted = formatAmountInput(e.target.value)
+                        setFormData({ ...formData, targetAmount: formatted })
+                      }}
                       className="col-span-3"
                       placeholder="Số tiền mục tiêu"
+                      maxLength={13} // 10 số + 3 dấu chấm
                     />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="currentAmount" className="text-right">
-                      Số tiền hiện tại *
+                      Hiện tại *
                     </Label>
                     <Input
                       id="currentAmount"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={formData.currentAmount}
-                      onChange={(e) => setFormData({ ...formData, currentAmount: e.target.value })}
+                      onChange={(e) => {
+                        const formatted = formatAmountInput(e.target.value)
+                        setFormData({ ...formData, currentAmount: formatted })
+                      }}
                       className="col-span-3"
                       placeholder="Số tiền hiện có"
+                      maxLength={13}
                     />
                   </div>
                   {formData.type === "Sinking" && (

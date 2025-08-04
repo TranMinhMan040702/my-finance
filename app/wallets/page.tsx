@@ -88,6 +88,15 @@ const getTypeBadgeColor = (type: string) => {
   }
 }
 
+const formatBalanceInput = (value: string) => {
+  // Loại bỏ ký tự không phải số
+  let cleaned = value.replace(/[^\d]/g, "")
+  // Giới hạn 10 ký tự số
+  cleaned = cleaned.slice(0, 10)
+  // Format có dấu chấm hàng nghìn
+  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+}
+
 export default function WalletsPage() {
   const [wallets, setWallets] = useState<WalletData[]>(initialWallets)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -113,11 +122,22 @@ export default function WalletsPage() {
       return
     }
 
+    // Xử lý balance: loại bỏ dấu chấm
+    const balanceNumber = Number.parseFloat(formData.balance.replace(/\./g, ""))
+    if (isNaN(balanceNumber) || balanceNumber < 0) {
+      toast({
+        title: "Lỗi",
+        description: "Số dư phải là số không âm",
+        variant: "destructive",
+      })
+      return
+    }
+
     const walletData = {
       id: editingWallet ? editingWallet.id : Date.now(),
       name: formData.name,
       type: formData.type,
-      balance: Number.parseFloat(formData.balance),
+      balance: balanceNumber,
       accountNumber: formData.accountNumber,
       description: formData.description,
     }
@@ -237,11 +257,17 @@ export default function WalletsPage() {
                     </Label>
                     <Input
                       id="balance"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={formData.balance}
-                      onChange={(e) => setFormData({ ...formData, balance: e.target.value })}
+                      onChange={(e) => {
+                        const formatted = formatBalanceInput(e.target.value)
+                        setFormData({ ...formData, balance: formatted })
+                      }}
                       className="col-span-3"
                       placeholder="Nhập số dư hiện tại"
+                      maxLength={13} // 10 số + 3 dấu chấm
                     />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
